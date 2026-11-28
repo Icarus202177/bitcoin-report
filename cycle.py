@@ -557,6 +557,97 @@ with open("cycle.html", "w", encoding="utf-8") as file:
     file.write(cycle_page)
 print("Page updated with the big picture: cycle.html")
 
+ma50 = moving_average(prices, 50)
+price = prices[-1]
+days_since_low = (today - low_date).days
+days_after_peak = (today - peak_date).days
+lowest_mvrv_since_peak = min(m for d, m in zip(dates, mvrv) if d >= peak_date and m == m)
+
+bottom_signs = []
+lower_signs = []
+if days_since_low >= 30:
+    bottom_signs.append(f"No new low for {days_since_low} days (the low is still ${low_price:,.0f} on {low_date:%d %B %Y}).")
+else:
+    lower_signs.append(f"A new low was made only {days_since_low} days ago (${low_price:,.0f}) - the price is still making lower lows.")
+if days_after_peak >= min(past_low_gaps):
+    bottom_signs.append(f"Timing: {days_after_peak} days since the peak; past bear-market lows came {min(past_low_gaps)}-{max(past_low_gaps)} days after the peak.")
+if risk < 25:
+    bottom_signs.append(f"Valuation: risk score {risk:.0f}/100 - indicators look like past bottoms.")
+if recent_low <= max(past_bottoms) + 3:
+    bottom_signs.append(f"Long-term momentum (14-month RSI) reached {recent_low:.0f}, the zone of past bottoms.")
+if week_rsi[-1] > week_rsi[-5]:
+    bottom_signs.append(f"Medium-term momentum is turning up (weekly RSI {week_rsi[-5]:.0f} -> {week_rsi[-1]:.0f} over 4 weeks).")
+if price > ma50[-1]:
+    bottom_signs.append(f"The price is back above its 50-day average (${ma50[-1]:,.0f}) - the short-term trend has turned up.")
+if lowest_mvrv_since_peak > 1:
+    lower_signs.append(f"The price has not dropped below the Realized Price (${realized_price[-1]:,.0f}); every past bear market ended below it.")
+if price < ma200[-1] and ma200[-1] < ma200[-31]:
+    lower_signs.append(f"The price is below its falling 200-day average (${ma200[-1]:,.0f}) - the main trend is still down.")
+if ma50[-1] < ma200[-1]:
+    lower_signs.append("The 50-day average is below the 200-day (death cross) - the short-term trend is weaker than the long-term one.")
+if price < low_price * 1.05:
+    lower_signs.append(f"The price is within 5% of the low - a daily close below ${low_price:,.0f} would be a new low.")
+
+recent_dip = lowest(date.fromordinal(today.toordinal() - 60), today)
+if days_since_low >= 30 and recent_dip[1] < low_price * 1.03:
+    bottom_signs.append(f"Possible double bottom: on {recent_dip[0]:%d %B %Y} the price fell to ${recent_dip[1]:,.0f}, close to the June low (${low_price:,.0f}), but did not break it - a 'higher low'.")
+b, l = len(bottom_signs), len(lower_signs)
+if b >= 3 and l <= 1:
+    bottom_verdict = "BOTTOM LIKELY IN (or forming)"
+elif b >= 3:
+    bottom_verdict = "TESTING THE BOTTOM - cheap by history, but the price trend has not turned up yet, so a final dip is possible"
+elif l >= 3:
+    bottom_verdict = "COULD GO LOWER - the downtrend is not finished"
+else:
+    bottom_verdict = "NO CLEAR SIGNAL"
+
+top_signs = []
+if risk > 70:
+    top_signs.append(f"Risk score {risk:.0f}/100 - indicators look like recent tops.")
+if gap_now > -10:
+    top_signs.append(f"Pi Cycle lines are within 10% of crossing ({gap_now:+.0f}%).")
+if rsi_now >= 80:
+    top_signs.append(f"14-month RSI is {rsi_now:.0f}, near past top levels.")
+if min(past_peak_days) - 30 <= days_now <= max(past_peak_days) + 30 and price > ma200[-1]:
+    top_signs.append(f"Day {days_now} after the halving is inside the window when past cycles peaked.")
+if two_year[-1] > 2.5:
+    top_signs.append(f"The price is {two_year[-1]:.1f}x its 2-year average, a stretched level.")
+if len(top_signs) >= 3:
+    top_verdict = "TOP WARNING - several signs match past tops"
+elif top_signs:
+    top_verdict = "SOME HEAT - watch closely"
+else:
+    top_verdict = "NO TOP SIGNALS"
+
+print()
+print("BOTTOM WATCH:", bottom_verdict)
+for s in bottom_signs:
+    print("  + " + s)
+for s in lower_signs:
+    print("  - " + s)
+print("TOP WATCH:", top_verdict)
+for s in top_signs:
+    print("  ! " + s)
+
+bottom_list = "".join(f"<li>{s}</li>" for s in bottom_signs) or "<li>none</li>"
+lower_list = "".join(f"<li>{s}</li>" for s in lower_signs) or "<li>none</li>"
+top_list = "".join(f"<li>{s}</li>" for s in top_signs) or "<li>None of the signs seen at past tops are present.</li>"
+watch_html = f"""
+<div style="background:#ffffff;border:1px solid #ddd;border-radius:8px;padding:8px 16px;margin:12px 0">
+<p style="font-size:18px"><b>Bottom watch: {bottom_verdict}</b></p>
+<p><b style="color:#2e7d32">Signs the bottom may be in ({b}):</b></p><ul>{bottom_list}</ul>
+<p><b style="color:#c62828">Signs it could go lower ({l}):</b></p><ul>{lower_list}</ul>
+<p><b>What would confirm a bottom:</b> the price back above the 50-day average (${ma50[-1]:,.0f}), then the 200-day average (${ma200[-1]:,.0f}).<br>
+<b>What would point lower:</b> a daily close below ${low_price:,.0f}; the next historical support is the Realized Price (${realized_price[-1]:,.0f}).</p><p><b>What is the Realized Price?</b> The average price that all current holders paid for their bitcoin. When the price is above it, the average holder is in profit; when it falls below it, the average holder is losing money. In 2015, 2018 and 2022 the bear market ended just below this line, when the most fearful holders gave up and sold.</p><p><b>What is the Realized Price?</b> The average price that all current holders paid for their bitcoin. When the price is above it, the average holder is in profit; when it falls below it, the average holder is losing money. In 2015, 2018 and 2022 the bear market ended just below this line, when the most fearful holders gave up and sold.</p>
+<p style="font-size:18px"><b>Top watch: {top_verdict}</b></p><ul>{top_list}</ul>
+</div>
+"""
+new_big_picture = big_picture.replace("<p><b>1. Where are we", watch_html + "<p><b>1. Where are we", 1)
+cycle_page = cycle_page.replace(big_picture, new_big_picture)
+big_picture = new_big_picture
+with open("cycle.html", "w", encoding="utf-8") as file:
+    file.write(cycle_page)
+print("Bottom and top watch added")
 def remove_between(text, start, end):
     while start in text and end in text:
         before, rest = text.split(start, 1)
